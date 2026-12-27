@@ -1,0 +1,33 @@
+name: Build sixm-bridge-ps5 (14.23 fix)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout MP-Framework/Multiplayer-Framework
+        uses: actions/checkout@v4
+        with:
+          repository: MP-Framework/Multiplayer-Framework
+          path: mp
+      - name: Patch ci-build.sh for PS5 14.23 (sdk 6dfb63e)
+        run: |
+          python3 -c '
+          p = "mp/apps/ps5-bridge/ps5/ci-build.sh"
+          s = open(p).read()
+          old = "SDK=\"$(cd \"$SDK\" && pwd)\""
+          new = old + "\ngit clone --no-checkout https://github.com/ps5-payload-dev/sdk.git \"$W/sdk-src\"\ngit -C \"$W/sdk-src\" checkout 6dfb63e\nmake -C \"$W/sdk-src/crt\" CC=/usr/lib/llvm-18/bin/clang LD=/usr/lib/llvm-18/bin/ld.lld AR=/usr/lib/llvm-18/bin/llvm-ar DESTDIR=\"$SDK\" install"
+          assert old in s, "target line not found"
+          open(p, "w").write(s.replace(old, new, 1))
+          '
+      - name: Run ci-build.sh
+        run: bash mp/apps/ps5-bridge/ps5/ci-build.sh out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sixm-bridge-ps5-1423
+          path: |
+            out/sixm-bridge-ps5.elf
+            out/sixm-bridge-ps5.elf.sha256
+            out/LeonidaLoader.elf
